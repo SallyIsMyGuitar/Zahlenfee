@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zahlenfee</title>
+<meta name="claude:search" content="Rechenspiel für die 1. Klasse mit Plus- und Minusaufgaben bis 20. Eine blasse Fee schwebt über einer bunten Wiese. Kinder tippen auf eine von drei Zahlenblumen, richtige Antworten legen Obst in den Korb, falsche nehmen eines heraus. Mit zehn Früchten bekommt die Fee ihre Zauberkraft zurück. Lernspiel, Kopfrechnen, Mathe-Spiel für das iPad.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5cc3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zahlenfee">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #43195a;
+  --sun: #ffd23f;
+  --pink: #ee4b94;
+}
+* { box-sizing: border-box; min-width: 0; min-height: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #5cc3ee;
+  color: var(--ink);
+  /* Systemschrift: auf dem iPad SF Rounded, kein Nachladen aus dem Netz */
+  font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif;
+  font-weight: 800;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 6px solid var(--ink); outline-offset: 4px; }
+svg { display: block; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; }
+#rainbow path { fill: none; stroke-width: 26; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.won #rainbow path { stroke-dashoffset: 0; transition: stroke-dashoffset 1.6s ease-out; }
+
+/* ---------- Aufteilung ---------- */
+main {
+  position: relative;
+  height: 100%;
+  display: grid;
+  gap: 1.5vmin;
+  padding: 2vmin 3vmin;
+  grid-template: "fee" 33fr "task" 25fr "answers" 19fr "basket" 23fr / minmax(0, 1fr);
+}
+#fee { grid-area: fee; width: 100%; height: 100%; overflow: visible; }
+#task { grid-area: task; }
+#answers { grid-area: answers; }
+#basket { grid-area: basket; width: 100%; height: 100%; overflow: visible; }
+@media (orientation: landscape) {
+  main {
+    grid-template: "fee task" 56fr "basket answers" 44fr / minmax(0, 43fr) minmax(0, 57fr);
+    column-gap: 3vmin;
+  }
+}
+
+/* ---------- Aufgabe auf der Wolke ---------- */
+#task { display: grid; place-items: center; }
+#cloud {
+  position: relative;
+  width: min(100%, 720px);
+  padding: 2.4vmin 3vmin;
+  background: #fff;
+  border-radius: 9vmin;
+  display: grid;
+  justify-items: center;
+  gap: 1.6vmin;
+}
+#cloud::before, #cloud::after { content: ""; position: absolute; z-index: -1; background: #fff; border-radius: 50%; }
+#cloud::before { width: 34%; aspect-ratio: 1; left: 12%; top: -5vmin; }
+#cloud::after { width: 26%; aspect-ratio: 1; right: 16%; top: -3.5vmin; }
+#task { isolation: isolate; }
+#sum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .22em;
+  font-size: min(15vmin, 104px);
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#box {
+  min-width: 1.35em;
+  height: 1.15em;
+  display: grid;
+  place-items: center;
+  border: .06em dashed #b79ac6;
+  border-radius: .22em;
+}
+#box.ok { border: .06em solid #3f9b2f; background: #dff5d3; }
+.help #sum { font-size: min(11.5vmin, 84px); }
+#dots { width: min(100%, 560px); height: auto; }
+
+/* ---------- Antwort-Blumen ---------- */
+#answers { display: flex; justify-content: center; align-items: center; gap: 2vmin; }
+.flower {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(100%, 31vw);
+  max-height: 250px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: min(10.5vmin, 80px);
+  line-height: 1;
+  border-radius: 50%;
+}
+@media (orientation: landscape) { .flower { height: min(100%, 17.5vw); } }
+.flower svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flower span { position: relative; }
+.flower:active { transform: scale(.94); }
+.flower.good svg { animation: spin .8s ease-out; }
+.flower.bad { animation: shake .5s; }
+
+/* ---------- Start und Neustart ---------- */
+#go { display: grid; justify-items: center; align-content: center; gap: 3vmin; grid-row: task / answers; grid-column: task; z-index: 1; }
+@media (orientation: landscape) { #go { grid-row: fee / basket; } }
+h1 { margin: 0; font-size: min(15vmin, 116px); line-height: 1; color: #fff; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; }
+.won h1 { display: none; }
+#goBtn {
+  width: min(34vmin, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--sun);
+  border: 1.3vmin solid #fff;
+  box-shadow: 0 1.4vmin 0 #c98a12;
+  display: grid;
+  place-items: center;
+}
+#goBtn:active { transform: translateY(.9vmin); box-shadow: 0 .5vmin 0 #c98a12; }
+#goBtn svg { width: 56%; height: 56%; }
+#mute {
+  position: fixed;
+  z-index: 5;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #fff;
+  display: grid;
+  place-items: center;
+}
+#mute svg { width: 38px; height: 38px; }
+#mute[aria-pressed=true] .on, #mute[aria-pressed=false] .off { display: none; }
+
+/* ---------- Fee ---------- */
+#floaty { animation: float 4s ease-in-out infinite alternate; }
+.wing { transform-box: fill-box; }
+.wl { transform-origin: 100% 60%; animation: flap 1.6s ease-in-out infinite alternate; }
+.wr { transform-origin: 0 60%; animation: flap 1.6s ease-in-out infinite alternate; }
+.happy .wing { animation-duration: .22s; }
+#fee.happy #body { animation: jump .7s ease-out; }
+#fee.sad #head { animation: shakeHead .6s; transform-box: fill-box; transform-origin: 50% 90%; }
+.star { opacity: 0; transform: scale(0); transform-box: fill-box; transform-origin: center; transition: transform .5s cubic-bezier(.3, 1.8, .5, 1), opacity .3s; }
+.lit .star { opacity: 1; transform: scale(1); }
+#crown { opacity: 0; transform: translateY(-30px); transition: opacity .4s, transform .7s cubic-bezier(.3, 1.6, .5, 1); }
+.won #crown { opacity: 1; transform: none; }
+.won .fruit { animation: hop .6s ease-in-out infinite alternate; }
+.won .fruit:nth-child(even) { animation-delay: .3s; }
+.fly { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; }
+.fly svg { width: 100%; height: 100%; }
+
+@keyframes float { from { transform: translateY(5px) } to { transform: translateY(-7px) } }
+@keyframes flap { from { transform: scaleX(1) } to { transform: scaleX(.86) } }
+@keyframes jump { 40% { transform: translateY(-26px) } }
+@keyframes shakeHead { 25%, 75% { transform: rotate(-7deg) } 50% { transform: rotate(7deg) } }
+@keyframes shake { 20%, 60% { transform: translateX(-10px) } 40%, 80% { transform: translateX(10px) } }
+@keyframes spin { to { transform: rotate(144deg) } }
+@keyframes hop { to { transform: translateY(-9px) } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="apple" viewBox="0 0 60 60">
+    <path d="M30 17c-8-6-23-3-23 13 0 14 10 26 17 26 3 0 4-1 6-1s3 1 6 1c7 0 17-12 17-26 0-16-15-19-23-13z" fill="#e5322d"/>
+    <path d="M48 19c4 12-3 28-18 36 2 0 3 1 6 1 7 0 17-12 17-26 0-5-2-9-5-11z" fill="#b81f25"/>
+    <path d="M14 25c2-4 5-5 8-5" stroke="#ff9c8f" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M30 18c0-6 1-9 4-13" stroke="#6b3d1c" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M34 12c3-8 11-9 16-7-2 7-9 10-16 7z" fill="#4fae35"/>
+  </symbol>
+  <symbol id="pear" viewBox="0 0 60 60">
+    <path d="M30 11c-8 0-9 7-10 14-1 6-10 9-10 19 0 9 9 13 20 13s20-4 20-13c0-10-9-13-10-19-1-7-2-14-10-14z" fill="#c4d82e"/>
+    <path d="M37 14c1 13 11 26-7 43 11 0 20-4 20-13 0-10-9-13-10-19-1-5-1-9-3-11z" fill="#94ad1c"/>
+    <path d="M18 38c-2 3-2 5-1 8" stroke="#eef79a" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M30 12c0-4 0-6 3-9" stroke="#6b3d1c" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M32 9c5-6 11-6 15-3-3 6-9 7-15 3z" fill="#4fae35"/>
+  </symbol>
+  <symbol id="orange" viewBox="0 0 60 60">
+    <circle cx="30" cy="33" r="24" fill="#ff9a1f"/>
+    <path d="M46 15c4 20-8 36-26 40a24 24 0 0 0 26-40z" fill="#e2760b"/>
+    <path d="M13 29c1-5 4-8 8-10" stroke="#ffd08a" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M30 11c2-8 10-10 16-7-2 7-9 10-16 7z" fill="#4fae35"/>
+    <circle cx="29" cy="12" r="3" fill="#6b3d1c"/>
+  </symbol>
+  <symbol id="berry" viewBox="0 0 60 60">
+    <path d="M30 14c-14-4-23 2-22 13 1 13 14 30 22 30s21-17 22-30c1-11-8-17-22-13z" fill="#f03a5f"/>
+    <path d="M46 15c3 14-5 32-16 42 8 0 21-17 22-30 0-5-2-9-6-12z" fill="#c42148"/>
+    <g fill="#ffe08a"><ellipse cx="18" cy="27" rx="2" ry="3"/><ellipse cx="30" cy="29" rx="2" ry="3"/><ellipse cx="42" cy="27" rx="2" ry="3"/><ellipse cx="24" cy="39" rx="2" ry="3"/><ellipse cx="36" cy="39" rx="2" ry="3"/><ellipse cx="30" cy="48" rx="2" ry="3"/></g>
+    <path d="M30 4l4 8 11-3-6 9-9-2-9 2-6-9 11 3z" fill="#4fae35"/>
+  </symbol>
+  <symbol id="plum" viewBox="0 0 60 60">
+    <path d="M30 14C16 8 7 20 8 33c1 14 12 23 22 23s21-9 22-23C53 20 44 8 30 14z" fill="#7a3fb0"/>
+    <path d="M46 15c4 16-5 34-20 41 14 2 25-9 26-23 0-8-2-14-6-18z" fill="#562784"/>
+    <path d="M15 30c0-5 2-8 5-10" stroke="#c39ae6" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M30 15c-3 9-3 18 0 28" stroke="#562784" stroke-width="2.500" fill="none"/>
+    <path d="M30 14c0-5 1-7 3-10" stroke="#6b3d1c" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="spark" viewBox="-12 -12 24 24"><path d="M0-12Q2-2 12 0 2 2 0 12-2 2-12 0-2-2 0-12z"/></symbol>
+</svg>
+
+<!-- Landschaft -->
+<svg id="scene" viewBox="0 0 1200 1200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5cc3ee"/><stop offset=".62" stop-color="#d5f3fb"/></linearGradient></defs>
+  <path fill="url(#sky)" d="M0 0h1200v1200H0z"/>
+  <g id="rainbow">
+    <path pathLength="1" stroke="#f0506e" d="M0 860a600 430 0 0 1 1200 0"/>
+    <path pathLength="1" stroke="#ff9f3a" d="M26 860a574 404 0 0 1 1148 0"/>
+    <path pathLength="1" stroke="#ffdc4a" d="M52 860a548 378 0 0 1 1096 0"/>
+    <path pathLength="1" stroke="#6ccb52" d="M78 860a522 352 0 0 1 1044 0"/>
+    <path pathLength="1" stroke="#9a63cf" d="M104 860a496 326 0 0 1 992 0"/>
+  </g>
+  <path fill="#b5e3b0" d="M0 730q180-120 400-40t420-30 380 20v520H0z"/>
+  <path fill="#8dd273" d="M0 830q260-130 560-40t640-50v460H0z"/>
+  <path fill="#67bd4b" d="M0 940q340-110 700-20t500-40v320H0z"/>
+  <path fill="#4aa338" d="M0 1110q300-70 620-20t580-30v140H0z"/>
+  <g id="meadow"></g>
+</svg>
+
+<main id="game">
+  <h2 class="sr" id="say" aria-live="polite"></h2>
+
+  <!-- Fee: Farben kommen aus CSS-Variablen und kehren mit jedem Obst zurück -->
+  <svg id="fee" viewBox="0 0 360 330" role="img" aria-label="Fee">
+    <g id="stars"></g>
+    <g id="floaty"><g id="body">
+      <g stroke="#fff" stroke-width="4">
+        <g class="wing wl"><path fill="var(--w1)" d="M172 176C150 80 70 44 46 84s30 100 126 96z"/><path fill="var(--w2)" d="M172 182c-70-4-104 30-88 62s72 10 90-52z"/></g>
+        <g class="wing wr"><path fill="var(--w1)" d="M188 176C210 80 290 44 314 84s-30 100-126 96z"/><path fill="var(--w2)" d="M188 182c70-4 104 30 88 62s-72 10-90-52z"/></g>
+      </g>
+      <g stroke="#f3c19d" stroke-width="13" stroke-linecap="round" fill="none"><path d="M168 256l-4 42M192 256l6 38"/></g>
+      <path fill="var(--d2)" d="M152 300q0-10 14-9l6 12q-10 7-20 3zM190 292q14-3 18 6 0 8-16 6z"/>
+      <!-- Zauberstab -->
+      <path d="M256 214l30-66" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/>
+      <path fill="var(--s)" stroke="#fff" stroke-width="3" stroke-linejoin="round" d="M292 104l9 20 22 3-16 15 4 22-19-11-20 11 4-22-16-15 22-3z"/>
+      <g stroke="#f3c19d" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M160 184l-30 24-8 24M200 184l28 26 28 4"/></g>
+      <!-- Blütenkleid -->
+      <path fill="var(--d2)" d="M158 200q-44 30-44 62 14 14 28 2 8 18 24 8 12 16 28 0 14 12 26-6 14 10 26-4 0-34-44-62z"/>
+      <path fill="var(--d1)" d="M160 172h40l6 34q22 18 28 46-14 10-24-4-8 16-22 6-12 12-24-2-12 8-22-6-10 8-18 2 8-28 30-44z"/>
+      <path fill="var(--s)" d="M155 200q25 10 50 0l1 9q-26 10-53 0z"/>
+      <g id="head">
+        <path fill="#8b3f1f" d="M118 114c-6-62 28-84 62-84s68 22 62 84c-2 32-18 52-24 50H142c-6 2-22-18-24-50z"/>
+        <circle cx="180" cy="26" r="20" fill="#8b3f1f"/><path d="M168 20q8-10 20-6" stroke="#b8633a" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <path fill="#fbd3b1" d="M128 116c0-34 22-50 52-50s52 16 52 50c0 36-26 56-52 56s-52-20-52-56z"/>
+        <path fill="#8b3f1f" d="M126 116c0-44 28-60 54-60s54 16 54 60c-14-6-24-18-30-32-18 18-46 28-78 32z"/>
+        <g fill="#43195a"><ellipse cx="158" cy="122" rx="8" ry="11"/><ellipse cx="202" cy="122" rx="8" ry="11"/></g>
+        <g fill="#fff"><circle cx="161" cy="117" r="3.500"/><circle cx="205" cy="117" r="3.500"/></g>
+        <g stroke="#6b2d14" stroke-width="4" stroke-linecap="round" fill="none"><path id="browL"/><path id="browR"/></g>
+        <g fill="var(--c)"><ellipse cx="143" cy="140" rx="10" ry="7"/><ellipse cx="217" cy="140" rx="10" ry="7"/></g>
+        <path id="mouth" stroke="#a02b4c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <g id="crown"><path fill="#ffd23f" stroke="#e09b14" stroke-width="3" stroke-linejoin="round" d="M142 58l-8-36 24 16 22-32 22 32 24-16-8 36q-38-14-76 0z"/><circle cx="180" cy="36" r="6" fill="#ee4b94"/></g>
+      </g>
+    </g></g>
+  </svg>
+
+  <section id="task" hidden>
+    <div id="cloud">
+      <div id="sum" aria-hidden="true"><span id="a"></span><span id="op"></span><span id="b"></span><span>=</span><span id="box"></span></div>
+      <svg id="dots" viewBox="0 0 430 88" role="img" aria-label="Zwanzigerfeld" hidden></svg>
+    </div>
+  </section>
+  <div id="answers" hidden></div>
+
+  <div id="go">
+    <h1>Zahlenfee</h1>
+    <button id="goBtn" aria-label="Spiel starten"></button>
+  </div>
+
+  <svg id="basket" viewBox="0 0 420 232" role="img" aria-label="Korb">
+    <path d="M44 100C44-18 376-18 376 100" fill="none" stroke="#a8652a" stroke-width="17"/>
+    <path d="M44 100C44-18 376-18 376 100" fill="none" stroke="#d99a55" stroke-width="6" stroke-dasharray="14 12"/>
+    <path fill="#7d4518" d="M24 62q186-22 372 0l-8 110H32z"/>
+    <g id="slots"></g>
+    <g id="fruits"></g>
+    <path fill="#c9833c" d="M20 152q190 22 380 0l-22 66q-168 20-336 0z"/>
+    <g id="weave" stroke="#a8652a" stroke-width="5" fill="none"></g>
+    <path d="M18 154q192 22 384 0" stroke="#e8b06a" stroke-width="15" stroke-linecap="round" fill="none"/>
+  </svg>
+</main>
+
+<button id="mute" aria-label="Ton aus" aria-pressed="false">
+  <svg viewBox="0 0 40 40" fill="none" stroke="#43195a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path fill="#43195a" d="M5 15h7l9-8v26l-9-8H5z"/>
+    <path class="on" d="M27 14q4 6 0 12M32 9q8 11 0 22"/>
+    <path class="off" d="M27 15l9 10M36 15l-9 10"/>
+  </svg>
+</button>
+
+<script>
+{
+  'use strict';
+  const GOAL = 10;          // so viele Früchte füllen den Korb
+  const HELP_AFTER = 2;     // Fehler bis zum Zwanzigerfeld
+  const KINDS = ['apple', 'pear', 'orange', 'berry', 'plum'];
+
+  const $ = id => document.getElementById(id);
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const shuffle = list => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = rnd(0, i);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+
+  let fruits = [];
+  let task = null;
+  let misses = 0;
+  let busy = false;
+  let recent = [];
+  let ops = [];
+
+  /* ---------- Aufgaben ---------- */
+
+  // Der Korbinhalt bestimmt die Stufe: Wer Obst verliert, bekommt wieder leichtere Aufgaben.
+  const stage = n => n < 4 ? 1 : n < 7 ? 2 : 3;
+
+  function makeTask(level, op) {
+    let a, b;
+    if (op === '+') {
+      if (level === 1) { a = rnd(1, 9); b = rnd(1, 10 - a); }
+      else if (level === 2) { a = rnd(10, 18); b = rnd(1, Math.min(9, 20 - a)); }
+      else { a = rnd(2, 9); b = rnd(11 - a, 9); }                     // mit Zehnerübergang
+    } else {
+      if (level === 1) { a = rnd(3, 10); b = rnd(1, a - 1); }
+      else if (level === 2) { a = rnd(11, 19); b = rnd(1, a - 10); }
+      else { a = rnd(11, 18); b = rnd(a - 9, 9); }                    // mit Zehnerübergang
+    }
+    return { a, b, op, result: op === '+' ? a + b : a - b };
+  }
+
+  function nextTask() {
+    let op = Math.random() < .5 ? '+' : '−';
+    if (ops.length === 2 && ops[0] === op && ops[1] === op) op = op === '+' ? '−' : '+';
+    ops = [...ops, op].slice(-2);
+    let t, key;
+    do { t = makeTask(stage(fruits.length), op); key = t.a + t.op + t.b; } while (recent.includes(key));
+    recent = [...recent, key].slice(-6);
+    return t;
+  }
+
+  // Falsche Antworten entsprechen typischen Fehlern: verzählt, Rechenzeichen verwechselt, Zehner vergessen.
+  function choices(t) {
+    const ok = n => n >= 0 && n <= 20 && n !== t.result;
+    const near = shuffle([t.result - 1, t.result + 1].filter(ok));
+    const other = shuffle([t.result - 2, t.result + 2, t.result - 10, t.result + 10, t.op === '+' ? t.a - t.b : t.a + t.b].filter(ok));
+    const wrong = [...new Set([near[0], ...other, ...near])].slice(0, 2);
+    return shuffle([t.result, ...wrong]);
+  }
+
+  /* ---------- Töne ---------- */
+
+  let audio = null;
+  let muted = false;
+  function tone(freqs, step = .11, type = 'triangle', vol = .16) {
+    if (muted) return;
+    try {
+      audio ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state !== 'running') audio.resume().catch(() => {});
+      freqs.forEach((f, i) => {
+        const at = audio.currentTime + .02 + i * step;
+        const osc = audio.createOscillator(), gain = audio.createGain();
+        osc.type = type;
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(vol, at + .02);
+        gain.gain.exponentialRampToValueAtTime(.001, at + .32);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(at);
+        osc.stop(at + .34);
+      });
+    } catch { /* ohne Ton weiterspielen */ }
+  }
+  const sound = {
+    start: () => tone([523, 659, 784]),
+    right: () => tone([659, 784, 1047, 1319], .08),
+    wrong: () => tone([330, 262], .17, 'sine', .2),
+    win: () => tone([523, 659, 784, 1047, 784, 1047, 1319, 1568], .15)
+  };
+
+  /* ---------- Zeichnen ---------- */
+
+  const slot = i => ({ x: 42 + (i % 5) * 68, y: i < 5 ? 40 : 98 });   // zwei Fünferreihen
+  const mix = (from, to, t) => 'rgb(' + from.map((v, i) => Math.round(v + (to[i] - v) * t)) + ')';
+  const COLORS = {
+    '--w1': [[214, 218, 226], [255, 176, 222]], '--w2': [[198, 203, 214], [150, 226, 240]],
+    '--d1': [[176, 172, 190], [238, 75, 148]], '--d2': [[146, 142, 164], [140, 62, 178]],
+    '--s': [[205, 205, 212], [255, 210, 63]], '--c': [[246, 205, 176], [250, 142, 140]]
+  };
+
+  function drawFairy() {
+    const t = fruits.length / GOAL;
+    for (const [name, [pale, full]] of Object.entries(COLORS)) $('fee').style.setProperty(name, mix(pale, full, t));
+    const curve = 141 + 22 * t;
+    $('mouth').setAttribute('d', t === 1 ? 'M160 146q20 6 40 0-4 20-20 20t-20-20z' : `M164 ${152 - 4 * t}Q180 ${curve} 196 ${152 - 4 * t}`);
+    $('mouth').setAttribute('fill', t === 1 ? '#a02b4c' : 'none');
+    const tilt = 6 * (1 - t), brow = 104 - 5 * t;                     // Augenbrauen: traurig bis fröhlich
+    $('browL').setAttribute('d', `M148 ${brow + tilt / 2}Q157 ${brow - 4} 166 ${brow - tilt / 2}`);
+    $('browR').setAttribute('d', `M194 ${brow - tilt / 2}Q203 ${brow - 4} 212 ${brow + tilt / 2}`);
+    [...$('stars').children].forEach((s, i) => s.classList.toggle('lit', i < fruits.length));
+  }
+
+  function drawBasket() {
+    $('fruits').innerHTML = fruits.map((kind, i) => {
+      const { x, y } = slot(i);
+      return `<g class="fruit"><use href="#${kind}" x="${x}" y="${y}" width="64" height="64"/></g>`;
+    }).join('');
+    [...$('slots').children].forEach((s, i) => s.toggleAttribute('hidden', i < fruits.length));
+    $('basket').setAttribute('aria-label', `Korb: ${fruits.length} von ${GOAL}`);
+  }
+
+  function draw() { drawBasket(); drawFairy(); }
+
+  // Zwanzigerfeld: Plus in zwei Farben, bei Minus wird weggestrichen
+  function drawHelp() {
+    let out = '<rect x="1" y="1" width="428" height="86" rx="16" fill="#f1e8f6"/>';
+    const total = task.op === '+' ? task.a + task.b : task.a;
+    for (let i = 0; i < 20; i++) {
+      const col = i % 10;
+      const x = 28 + col * 40 + (col > 4 ? 14 : 0), y = i < 10 ? 24 : 64;
+      const second = task.op === '+' && i >= task.a;
+      const gone = task.op !== '+' && i >= task.result;
+      out += i >= total
+        ? `<circle cx="${x}" cy="${y}" r="14" fill="#fff" stroke="#cdb9d8" stroke-width="2.500"/>`
+        : `<circle cx="${x}" cy="${y}" r="15" fill="${second ? '#2a78d0' : '#e5322d'}"${gone ? ' opacity=".3"' : ''}/>`
+          + (gone ? `<path d="M${x - 12} ${y + 12}l24-24" stroke="#43195a" stroke-width="5" stroke-linecap="round"/>` : '');
+    }
+    $('dots').innerHTML = out;
+  }
+
+  function showTask() {
+    task = nextTask();
+    misses = 0;
+    $('game').classList.remove('help');
+    $('dots').toggleAttribute('hidden', true);
+    $('a').textContent = task.a;
+    $('op').textContent = task.op;
+    $('b').textContent = task.b;
+    $('box').textContent = '';
+    $('box').className = '';
+    $('say').textContent = `${task.a} ${task.op === '+' ? 'plus' : 'minus'} ${task.b}`;
+    $('answers').innerHTML = choices(task).map(n =>
+      `<button class="flower" data-n="${n}"><svg viewBox="-50 -50 100 100" aria-hidden="true">${
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<ellipse cy="-33" rx="12.500" ry="16" transform="rotate(${i * 36})" fill="${i % 2 ? '#fff' : '#ffd9ea'}"/>`).join('')
+      }<circle r="32" fill="#e8ab1c"/><circle r="32" cy="-2" fill="#ffd23f"/></svg><span>${n}</span></button>`).join('');
+  }
+
+  /* ---------- Bewegung ---------- */
+
+  function flyer(kind, size) {
+    const el = document.createElement('div');
+    el.className = 'fly';
+    el.style.width = el.style.height = size + 'px';
+    el.innerHTML = `<svg aria-hidden="true"><use href="#${kind}"/></svg>`;
+    document.body.append(el);
+    return el;
+  }
+
+  function slotRect(i) {
+    const m = $('fruits').getScreenCTM(), { x, y } = slot(i);
+    return { x: m.a * x + m.e, y: m.d * y + m.f, size: 64 * m.a };
+  }
+
+  async function animate(el, frames, ms, easing) {
+    if (!calm.matches) await Promise.race([el.animate(frames, { duration: ms, easing, fill: 'forwards' }).finished, wait(ms + 200)]);
+    el.remove();
+  }
+
+  function flyIn(kind, from) {
+    const to = slotRect(fruits.length), r = from.getBoundingClientRect();
+    const x = r.x + r.width / 2 - to.size / 2, y = r.y + r.height / 2 - to.size / 2;
+    const top = Math.min(y, to.y) - innerHeight * .16;
+    return animate(flyer(kind, to.size), [
+      { transform: `translate(${x}px,${y}px) scale(.3)` },
+      { transform: `translate(${(x + to.x) / 2}px,${top}px) scale(1.5) rotate(180deg)` },
+      { transform: `translate(${to.x}px,${to.y}px) rotate(360deg)` }
+    ], 850, 'ease-in-out');
+  }
+
+  function hopOut(kind, from) {
+    const dir = innerWidth > innerHeight ? -1 : 1, s = from.size;
+    return animate(flyer(kind, s), [
+      { transform: `translate(${from.x}px,${from.y}px)`, opacity: 1 },
+      { transform: `translate(${from.x + dir * s}px,${from.y - s * 1.8}px) rotate(${dir * 120}deg)`, opacity: 1, offset: .4 },
+      { transform: `translate(${from.x + dir * s * 2.5}px,${innerHeight + s}px) rotate(${dir * 330}deg)`, opacity: 1 }
+    ], 900, 'ease-in');
+  }
+
+  function mood(name) {
+    const fee = $('fee');
+    fee.classList.remove('happy', 'sad');
+    void fee.getBoundingClientRect();
+    fee.classList.add(name);
+    setTimeout(() => fee.classList.remove(name), 1000);
+  }
+
+  /* ---------- Ablauf ---------- */
+
+  async function answer(btn) {
+    if (busy) return;
+    busy = true;
+    if (Number(btn.dataset.n) === task.result) {
+      $('box').textContent = task.result;
+      $('box').className = 'ok';
+      btn.classList.add('good');
+      $('say').textContent = 'Richtig';
+      sound.right();
+      mood('happy');
+      const kind = KINDS[fruits.length % KINDS.length];
+      await flyIn(kind, btn);
+      fruits.push(kind);
+      draw();
+      await wait(650);
+      if (fruits.length >= GOAL) return win();
+      showTask();
+    } else {
+      misses++;
+      btn.classList.add('bad');
+      $('say').textContent = 'Noch einmal';
+      sound.wrong();
+      mood('sad');
+      if (misses >= HELP_AFTER) {
+        drawHelp();
+        $('dots').toggleAttribute('hidden', false);
+        $('game').classList.add('help');
+      }
+      if (fruits.length) {
+        const from = slotRect(fruits.length - 1), kind = fruits.pop();
+        draw();
+        await hopOut(kind, from);
+      } else await wait(600);
+      btn.classList.remove('bad');
+    }
+    busy = false;
+  }
+
+  const ICON = {
+    play: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 6l22 14-22 14z" fill="#43195a" stroke="#43195a" stroke-width="5" stroke-linejoin="round"/></svg>',
+    again: '<svg viewBox="0 0 40 40" fill="none" stroke="#43195a" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M33 21a13 13 0 1 1-4-10M31 3v9h-9"/></svg>'
+  };
+
+  function showGo(on) {
+    $('go').hidden = !on;
+    $('task').hidden = $('answers').hidden = on;
+  }
+
+  function win() {
+    document.body.classList.add('won');
+    $('goBtn').innerHTML = ICON.again;
+    $('goBtn').setAttribute('aria-label', 'Noch einmal spielen');
+    $('say').textContent = 'Geschafft! Die Fee kann wieder zaubern.';
+    showGo(true);
+    sound.win();
+    busy = false;
+  }
+
+  function start() {
+    document.body.classList.remove('won');
+    fruits = [];
+    recent = [];
+    ops = [];
+    busy = false;
+    draw();
+    showTask();
+    showGo(false);
+    sound.start();
+  }
+
+  /* ---------- Aufbau ---------- */
+
+  $('meadow').innerHTML = [
+    [70, 1010, 1.1, '#fff'], [170, 1130, 1.5, '#ee4b94'], [300, 975, .9, '#ffd23f'], [420, 1150, 1.3, '#fff'], [560, 1000, .8, '#ee4b94'],
+    [690, 1140, 1.5, '#ffd23f'], [800, 1000, .9, '#fff'], [930, 1130, 1.3, '#9a63cf'], [1040, 980, 1, '#ee4b94'], [1150, 1160, 1.3, '#fff']
+  ].map(([x, y, s, c]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0q4 22 0 42M1 28q12-4 16-14" stroke="#2f7f2a" stroke-width="5" stroke-linecap="round" fill="none"/>${
+    [0, 72, 144, 216, 288].map(r => `<circle cy="-11" r="8.500" fill="${c}" transform="rotate(${r})"/>`).join('')}<circle r="7" fill="${c === '#ffd23f' ? '#e5782d' : '#ffd23f'}"/></g>`).join('');
+  $('stars').innerHTML = [[24, 150], [338, 206], [60, 34], [262, 32], [34, 236], [330, 62], [108, 24], [306, 262], [14, 84], [64, 290]]
+    .map(([x, y], i) => `<g transform="translate(${x} ${y})"><use class="star" href="#spark" x="-17" y="-17" width="34" height="34" fill="${['#fff', '#ffe45c', '#ff8ec4'][i % 3]}"/></g>`).join('');
+  $('slots').innerHTML = Array.from({ length: GOAL }, (_, i) => {
+    const { x, y } = slot(i);
+    return `<circle cx="${x + 32}" cy="${y + 33}" r="22" fill="#94582a" stroke="#d99a55" stroke-width="3" stroke-dasharray="7 6"/>`;
+  }).join('');
+  $('weave').innerHTML = '<path d="M30 180q180 20 360 0M36 200q174 20 348 0"/>'
+    + Array.from({ length: 13 }, (_, i) => `<path d="M${42 + i * 28} 164l${(6 - i) * 2.5} 58"/>`).join('');
+
+  $('goBtn').innerHTML = ICON.play;
+  $('goBtn').addEventListener('click', start);
+  $('answers').addEventListener('click', e => {
+    const btn = e.target.closest('.flower');
+    if (btn) answer(btn);
+  });
+  $('mute').addEventListener('click', () => {
+    muted = !muted;
+    $('mute').setAttribute('aria-pressed', muted);
+    if (!muted) sound.start();
+  });
+  document.addEventListener('gesturestart', e => e.preventDefault());   // kein versehentliches Zoomen
+  draw();
+}
+</script>
+</body>
+</html>
