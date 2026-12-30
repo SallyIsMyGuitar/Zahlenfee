@@ -28,8 +28,6 @@ Die Fee hat ihre Zauberkraft verloren und ihr Garten liegt in der Dämmerung. Je
 
 Das Spiel passt sich an Hoch- und Querformat an.
 
-**Die Sprechblase fehlt?** Dann findet das Spiel keine deutsche Stimme auf dem Gerät. In den iPad-Einstellungen lässt sich unter „Bedienungshilfen“ bei den gesprochenen Inhalten eine deutsche Stimme laden. Ohne Stimme funktioniert alles andere wie gewohnt.
-
 ## Für Lehrkräfte und Eltern
 
 Der Korbinhalt bestimmt die Schwierigkeit. Wer Obst verliert, bekommt also wieder leichtere Aufgaben.
@@ -48,17 +46,18 @@ Der Korbinhalt bestimmt die Schwierigkeit. Wer Obst verliert, bekommt also wiede
 
 ## Barrierefreiheit
 
-- Aufgaben lassen sich vorlesen, wenn eine deutsche Stimme auf dem Gerät liegt.
+- Aufgaben lassen sich mit der Sprechblase vorlesen.
 - Ist am Gerät „Bewegung reduzieren“ eingeschaltet, entfallen Animationen und Glitzer.
 - Die Knöpfe haben Beschriftungen für Bildschirmleser.
 
 ## Datenschutz
 
-Das Spiel hat keine Anmeldung und kein Tracking. Es speichert nichts und bindet keine fremden Dienste ein. Zum Vorlesen dienen nur Stimmen, die auf dem Gerät liegen. Beim Aufruf der Seite verarbeitet GitHub als Hoster die IP-Adresse.
+Das Spiel hat keine Anmeldung und kein Tracking. Es speichert nichts und bindet keine fremden Dienste ein. Die Ansagen sind fertige Audiodateien und kommen von derselben Adresse wie das Spiel. Nur wenn eine Datei fehlt, liest eine deutsche Stimme vor, die auf dem Gerät liegt. Beim Aufruf der Seite verarbeitet GitHub als Hoster die IP-Adresse.
 
 ## Technik
 
-- Das ganze Spiel steckt in `index.html`, ohne Build und ohne Bibliotheken. Zum Ausprobieren die Datei im Browser öffnen.
-- Die Grafik besteht aus SVG. Musik und Klänge entstehen live mit Web Audio, es gibt keine Audiodateien.
+- Das ganze Spiel steckt in `index.html`, ohne Build und ohne Bibliotheken. Zum Ausprobieren im Ordner `python3 -m http.server` starten und `http://localhost:8000` öffnen. Direkt als Datei geöffnet läuft das Spiel auch, dann aber nur mit der Gerätestimme.
+- Die Grafik besteht aus SVG. Musik und Klänge entstehen live mit Web Audio.
+- Die Ansagen liegen in `stimme/`, eine Datei je Aufgabe: `8p5.mp3` ist „acht plus fünf“, `17m9.mp3` ist „siebzehn minus neun“. Erstellt mit fobizz (KI-Stimme „Seraphina“).
 - Im Skript lassen sich Korbgröße (`GOAL`, höchstens 10) und Hilfe (`HELP_AFTER`, Fehler bis zum Punktefeld) einstellen.
 - Änderungen in `main` gehen über GitHub Pages automatisch online.
