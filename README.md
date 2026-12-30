@@ -61,4 +61,4 @@ Das Spiel hat keine Anmeldung und kein Tracking. Es speichert nichts und bindet 
 - Die Grafik besteht aus SVG. Musik und Klänge entstehen live mit Web Audio.
 - Die Ansagen liegen in `stimme/`, eine Datei je Aufgabe: `8p5.mp3` ist „acht plus fünf“, `17m9.mp3` ist „siebzehn minus neun“. Erstellt mit fobizz (KI-Stimme „Seraphina“).
 - Im Skript lassen sich Korbgröße (`GOAL`, höchstens 10) und Hilfe (`HELP_AFTER`, Fehler bis zum Punktefeld) einstellen.
-- Änderungen in `main` gehen über GitHub Pages automatisch online.
+- Änderungen in `main` gehen über GitHub Pages automatisch online. Eine GitHub Action setzt dabei die Versionsnummer, die unten rechts auf dem Startbildschirm steht: `2026.12.30`, bei weiteren Veröffentlichungen am selben Tag `2026.12.30-a`, `2026.12.30-b` und so weiter.
