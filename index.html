@@ -513,8 +513,9 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     let op = Math.random() < .5 ? '+' : '−';
     if (ops.length === 2 && ops[0] === op && ops[1] === op) op = op === '+' ? '−' : '+';
     ops = [...ops, op].slice(-2);
+    const allowOne = Math.random() < .08;                             // Aufgaben mit 1 sind zu leicht, sie kommen nur sehr selten
     let t, key;
-    do { t = makeTask(op); key = t.a + t.op + t.b; } while (recent.includes(key));
+    do { t = makeTask(op); key = t.a + t.op + t.b; } while (recent.includes(key) || (!allowOne && (t.a === 1 || t.b === 1)));
     recent = [...recent, key].slice(-6);
     return t;
   }

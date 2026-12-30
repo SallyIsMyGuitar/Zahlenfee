@@ -40,6 +40,7 @@ Der Korbinhalt bestimmt die Schwierigkeit. Wer Obst verliert, bekommt also wiede
 | 20 | 0 bis 4 | bis 20 ohne Zehnerübergang |
 | 20 | 5 bis 9 | bis 20 mit Zehnerübergang |
 
+- **Aufgaben mit 1** (wie 6 + 1, 1 + 6 oder 6 − 1) kommen nur sehr selten vor.
 - **Falsche Antworten** bilden typische Fehler ab: um 1 verzählt, Plus und Minus verwechselt oder einen Zehner vergessen.
 - **Hilfe:** Nach 2 Fehlern bei derselben Aufgabe erscheint ein Zehner- oder Zwanzigerfeld.
 - **Kein Lernstand:** Das Spiel speichert keine Ergebnisse. Jede Runde beginnt mit leerem Korb.
