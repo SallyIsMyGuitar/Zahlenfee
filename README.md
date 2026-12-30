@@ -1,5 +1,3 @@
-<img src="icon.png" alt="Symbol der Zahlenfee" width="96">
-
 # Zahlenfee
 
 Lernspiel für die 1. Klasse mit Plus- und Minusaufgaben im Zahlenraum 10 oder 20, gemacht für das iPad.
