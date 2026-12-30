@@ -1,0 +1,32 @@
+name: Versionsnummer
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: version
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Nummer eintragen
+        run: |
+          version=$(python3 .github/version.py)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Version $version"
+          git push
+      # Commits einer Action lösen die Veröffentlichung nicht selbst aus.
+      - name: Seite veröffentlichen
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env:
+          GH_TOKEN: ${{ github.token }}

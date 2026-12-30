@@ -163,6 +163,17 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
 .side { position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top, 0px)); display: flex; gap: 10px; }
 #left { left: max(12px, env(safe-area-inset-left, 0px)); }
 #right { right: max(12px, env(safe-area-inset-right, 0px)); }
+#version {
+  position: fixed;
+  z-index: 5;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 0 1px 3px #0b2c17;
+  pointer-events: none;
+}
 .round {
   width: 58px;
   height: 58px;
@@ -457,6 +468,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
   <button id="musicBtn" class="round" aria-label="Musik" aria-pressed="true"><svg viewBox="0 0 40 40" fill="none" stroke="#43195a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 30V9l18-4v21"/><g fill="#43195a"><circle cx="10.500" cy="30" r="4"/><circle cx="28.500" cy="26" r="4"/></g><path class="off" stroke="#d3246f" d="M5 5l30 30"/></svg></button>
   <button id="soundBtn" class="round" aria-label="Ton" aria-pressed="true"><svg viewBox="0 0 40 40" fill="none" stroke="#43195a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="#43195a" d="M5 15h7l9-8v26l-9-8H5z"/><path class="on" d="M27 14q4 6 0 12M32 9q8 11 0 22"/><path class="off" stroke="#d3246f" d="M27 15l9 10M36 15l-9 10"/></svg></button>
 </div>
+<p id="version"></p>
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <script>
@@ -513,8 +525,9 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     let op = Math.random() < .5 ? '+' : '−';
     if (ops.length === 2 && ops[0] === op && ops[1] === op) op = op === '+' ? '−' : '+';
     ops = [...ops, op].slice(-2);
+    const allowOne = Math.random() < .08;                             // Aufgaben mit 1 sind zu leicht, sie kommen nur sehr selten
     let t, key;
-    do { t = makeTask(op); key = t.a + t.op + t.b; } while (recent.includes(key));
+    do { t = makeTask(op); key = t.a + t.op + t.b; } while (recent.includes(key) || (!allowOne && (t.a === 1 || t.b === 1)));
     recent = [...recent, key].slice(-6);
     return t;
   }
@@ -946,7 +959,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
   }
 
   function showGo(on) {
-    $('go').hidden = !on;
+    $('go').hidden = $('version').hidden = !on;
     $('task').hidden = $('answers').hidden = $('home').hidden = on;
   }
 

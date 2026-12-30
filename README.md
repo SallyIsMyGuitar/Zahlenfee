@@ -40,6 +40,7 @@ Der Korbinhalt bestimmt die Schwierigkeit. Wer Obst verliert, bekommt also wiede
 | 20 | 0 bis 4 | bis 20 ohne Zehnerübergang |
 | 20 | 5 bis 9 | bis 20 mit Zehnerübergang |
 
+- **Aufgaben mit 1** (wie 6 + 1, 1 + 6 oder 6 − 1) kommen nur sehr selten vor.
 - **Falsche Antworten** bilden typische Fehler ab: um 1 verzählt, Plus und Minus verwechselt oder einen Zehner vergessen.
 - **Hilfe:** Nach 2 Fehlern bei derselben Aufgabe erscheint ein Zehner- oder Zwanzigerfeld.
 - **Kein Lernstand:** Das Spiel speichert keine Ergebnisse. Jede Runde beginnt mit leerem Korb.
@@ -60,4 +61,4 @@ Das Spiel hat keine Anmeldung und kein Tracking. Es speichert nichts und bindet 
 - Die Grafik besteht aus SVG. Musik und Klänge entstehen live mit Web Audio.
 - Die Ansagen liegen in `stimme/`, eine Datei je Aufgabe: `8p5.mp3` ist „acht plus fünf“, `17m9.mp3` ist „siebzehn minus neun“. Erstellt mit fobizz (KI-Stimme „Seraphina“).
 - Im Skript lassen sich Korbgröße (`GOAL`, höchstens 10) und Hilfe (`HELP_AFTER`, Fehler bis zum Punktefeld) einstellen.
-- Änderungen in `main` gehen über GitHub Pages automatisch online.
+- Änderungen in `main` gehen über GitHub Pages automatisch online. Eine GitHub Action setzt dabei die Versionsnummer, die unten rechts auf dem Startbildschirm steht: `2026.12.30`, bei weiteren Veröffentlichungen am selben Tag `2026.12.30-a`, `2026.12.30-b` und so weiter.
