@@ -415,7 +415,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     <div id="cloud">
       <div id="sum" aria-hidden="true"><span id="a"></span><span id="op"></span><span id="b"></span><span>=</span><span id="box"></span></div>
       <svg id="dots" viewBox="0 0 430 88" role="img" aria-label="Punktefeld" hidden></svg>
-      <button id="hear" class="round" aria-label="Aufgabe vorlesen" hidden>
+      <button id="hear" class="round" aria-label="Aufgabe vorlesen">
         <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#43195a" d="M6 6h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H20l-9 8v-8H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/><path d="M13 14v6M20 11v12M27 14v6" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/></svg>
       </button>
     </div>
@@ -528,7 +528,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     return shuffle([t.result, ...wrong]);
   }
 
-  /* ---------- Klang: alles wird live erzeugt, keine Audiodateien ---------- */
+  /* ---------- Klang: Musik und Effekte entstehen live, nur die Ansagen sind Audiodateien ---------- */
 
   const NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const hz = name => 440 * 2 ** ((NOTES[name[0]] + (Number(name[1]) + 1) * 12 - 69) / 12);
@@ -646,26 +646,58 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
   }
   const level = (bus, v) => bus?.gain.setTargetAtTime(v, ctx.currentTime, .12);
 
-  // Vorlesen nur mit einer deutschen Stimme, die auf dem Gerät liegt. So geht kein Text an fremde Server.
+  // Ansagen liegen als Audiodateien in stimme/ (8p5.mp3 = „acht plus fünf“, 17m9.mp3 = „siebzehn minus neun“).
+  // Fehlt eine Datei, springt eine deutsche Stimme ein, die auf dem Gerät liegt. So geht kein Text an fremde Server.
   const synth = window.speechSynthesis;
-  let german = null;
+  const clips = new Map();
+  let german = null, clip = null, talk = 0;     // talk steigt bei jeder Ansage und jedem Abbruch
   function findVoice() {
     const all = (synth?.getVoices() ?? []).filter(v => /^de/i.test(v.lang) && v.localService);
     german = all.find(v => /anna|helena|petra|katja/i.test(v.name)) ?? all[0] ?? null;
-    $('hear').hidden = !german;
   }
-  function speak(text) {
-    if (!soundOn || !german) return;
+  function load(name) {
+    if (!clips.has(name)) {
+      const data = fetch(`stimme/${name}.mp3`)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(raw => new Promise((ok, no) => ctx.decodeAudioData(raw, ok, no)));
+      data.catch(() => clips.delete(name));     // beim nächsten Mal neu versuchen
+      clips.set(name, data);
+    }
+    return clips.get(name);
+  }
+  const duck = on => ctx && level(musicBus, musicOn ? (on ? .16 : .5) : 0);
+  function hush() {
+    talk++;
+    if (clip) { clip.onended = null; try { clip.stop(); } catch { /* schon zu Ende */ } clip = null; }
+    synth?.cancel();
+    duck(false);
+  }
+  async function speak(name, text) {
+    if (!soundOn) return;
+    hush();
+    const mine = talk;
     try {
-      synth.cancel();
+      if (!wake()) throw new Error('kein Ton');
+      const sample = await load(name);
+      if (mine !== talk) return;
+      clip = ctx.createBufferSource();
+      clip.buffer = sample;
+      clip.connect(master);
+      clip.onended = () => { clip = null; duck(false); };
+      clip.start();
+      duck(true);
+    } catch { if (mine === talk) deviceVoice(text); }
+  }
+  function deviceVoice(text) {
+    if (!german) return;
+    try {
       const u = new SpeechSynthesisUtterance(text);
       u.voice = german;
       u.lang = german.lang;
       u.rate = .92;
       u.pitch = 1.15;
-      const back = () => ctx && level(musicBus, musicOn ? .5 : 0);
-      u.onstart = () => ctx && level(musicBus, musicOn ? .16 : 0);
-      u.onend = u.onerror = back;
+      u.onstart = () => duck(true);
+      u.onend = u.onerror = () => duck(false);
       synth.speak(u);
     } catch { /* ohne Stimme weiterspielen */ }
   }
@@ -773,6 +805,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     $('dots').innerHTML = out;
   }
 
+  const clipName = () => `${task.a}${task.op === '+' ? 'p' : 'm'}${task.b}`;
   const spoken = () => `${task.a} ${task.op === '+' ? 'plus' : 'minus'} ${task.b}`;
 
   function showTask() {
@@ -787,6 +820,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     $('box').textContent = '';
     $('box').className = '';
     $('say').textContent = spoken();
+    if (ctx) load(clipName()).catch(() => {});       // schon laden, damit die Sprechblase sofort antwortet
     restart($('cloud'), 'pop');
     $('answers').innerHTML = choices(task).map(n =>
       `<button class="flower" data-n="${n}"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="url(#gLeaf)"><path d="M-14 34q-34-4-36 14 26 8 36-14zM14 34q34-4 36 14-26 8-36-14z"/></g><g class="petals">${
@@ -923,7 +957,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     $('say').textContent = 'Geschafft! Die Fee kann wieder zaubern.';
     showGo(true);
     sound.win();
-    setTimeout(() => mine === round && speak('Geschafft! Die Fee kann wieder zaubern!'), 2100);
+    setTimeout(() => mine === round && speak('sieg', 'Geschafft! Die Fee kann wieder zaubern!'), 2100);
     for (let i = 0; i < 26 && mine === round && !calm.matches; i++) {   // Blütenregen und Funken
       for (let k = 0; k < 4; k++) glitter(Math.random() * innerWidth, -10, 1, { speed: 1.5, size: 13, life: 260, fall: .02, petal: true, colors: ['#ff8ec4', '#fff', '#ffd23f', '#c9a2ff', '#8fe3ff'] });
       if (i % 3 === 0 && i < 16) glitter(innerWidth * (.1 + Math.random() * .8), innerHeight * (.08 + Math.random() * .4), 24, { speed: 8, size: 12, life: 55 });
@@ -939,7 +973,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     ops = [];
     document.body.classList.remove('won');
     document.querySelectorAll('.fly').forEach(el => el.remove());
-    synth?.cancel();
+    hush();
     draw();
   }
 
@@ -950,7 +984,8 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     showGo(false);
     music();
     sound.start();
-    speak(introDone ? 'Los geht’s!' : 'Die Fee hat ihre Zauberkraft verloren. Hilf ihr und fülle den Korb mit Obst!');
+    if (introDone) speak('los', 'Los geht’s!');
+    else speak('start', 'Die Fee hat ihre Zauberkraft verloren. Hilf ihr und fülle den Korb mit Obst!');
     introDone = true;
   }
 
@@ -1017,7 +1052,7 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     if (btn) answer(btn);
   });
   $('home').addEventListener('click', home);
-  $('hear').addEventListener('click', () => speak(spoken()));
+  $('hear').addEventListener('click', () => speak(clipName(), spoken()));
   $('musicBtn').addEventListener('click', () => {
     musicOn = !musicOn;
     $('musicBtn').setAttribute('aria-pressed', musicOn);
@@ -1028,11 +1063,11 @@ h1 span { transform: translateY(var(--y)) rotate(var(--r)); }
     soundOn = !soundOn;
     $('soundBtn').setAttribute('aria-pressed', soundOn);
     if (ctx) level(fxBus, soundOn ? .9 : 0);
-    if (soundOn) sound.tap(); else synth?.cancel();
+    if (soundOn) sound.tap(); else hush();
   });
   document.addEventListener('visibilitychange', () => {                 // iPad weggelegt: Ruhe
     if (!ctx) return;
-    if (document.hidden) { ctx.suspend().catch(() => {}); synth?.cancel(); }
+    if (document.hidden) { hush(); ctx.suspend().catch(() => {}); }
     else ctx.resume().catch(() => {});
   });
   document.addEventListener('pointerup', () => { if (ctx && ctx.state !== 'running') wake(); });
